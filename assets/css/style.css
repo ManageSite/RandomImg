@@ -427,7 +427,24 @@ h1 {
 
 .error-text { color: var(--rose-dark); text-align: center; font-size: 0.875rem; }
 
-.image-preview {
+.site-footer {
+    display: flex;
+    justify-content: center;
+    margin-top: 16px;
+}
+
+.copyright-button {
+    padding: 6px 14px;
+    border: 0;
+    border-radius: 14px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 0.875rem;
+}
+
+.copyright-button:hover { background: var(--rose-light); color: var(--rose-dark); }
+
+.image-preview, .copyright-dialog {
     width: fit-content;
     max-width: calc(100% - 24px);
     max-height: calc(100% - 24px);
@@ -438,7 +455,14 @@ h1 {
     color: var(--ink);
 }
 
-.image-preview::backdrop { background: #35142ebf; }
+.image-preview::backdrop, .copyright-dialog::backdrop { background: #35142ebf; }
+
+.copyright-dialog { width: 460px; padding: 20px; }
+.copyright-dialog h2 { font-size: 1.15rem; }
+.copyright-dialog h3 { margin: 16px 0 0; font-size: 0.95rem; }
+.copyright-dialog p { margin-top: 8px; color: var(--muted); font-size: 0.875rem; }
+.copyright-dialog a { color: var(--rose-dark); }
+.copyright-dialog .preview-controls { margin: 16px 0 0; }
 
 .image-preview img {
     display: block;

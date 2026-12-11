@@ -379,4 +379,11 @@ class ImageLoader {
     }
 }
 
-window.addEventListener('DOMContentLoaded', () => new ImageLoader());
+window.addEventListener('DOMContentLoaded', () => {
+    new ImageLoader();
+
+    const copyrightDialog = document.getElementById('copyrightDialog');
+    document.getElementById('copyrightButton').addEventListener('click', () => {
+        copyrightDialog.showModal();
+    });
+});

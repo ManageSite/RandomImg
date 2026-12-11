@@ -102,7 +102,23 @@
                 </div>
             </section>
         </div>
+        <footer class="site-footer">
+            <button type="button" class="copyright-button" id="copyrightButton"
+                    aria-haspopup="dialog" aria-controls="copyrightDialog">图片来源与版权</button>
+        </footer>
     </main>
+
+    <dialog class="copyright-dialog" id="copyrightDialog" aria-labelledby="copyrightTitle">
+        <h2 id="copyrightTitle">图片来源与版权</h2>
+        <p>RandomImg 通过第三方图源接口展示随机图片。图片相关权利由各自权利人享有。转载或商用前，请核实授权。</p>
+        <h3>版权投诉</h3>
+        <p>如认为图片侵犯您的权利，可先在 <a href="https://github.com/ManageSite/RandomImg/issues">GitHub Issues</a>
+            联系站点维护者，并注明图片链接和图源名称。该入口公开可见，身份信息、联系方式及权利证明请通过私下渠道提供。</p>
+        <p>收到通知后，我们会核实并视情况停止展示相关图片或停用图源。</p>
+        <form method="dialog" class="preview-controls">
+            <button type="submit" class="card-button" autofocus>关闭</button>
+        </form>
+    </dialog>
 
     <dialog class="image-preview" id="imagePreview" aria-label="图片预览">
         <form method="dialog" class="preview-controls">

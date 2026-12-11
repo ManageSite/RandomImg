@@ -46,7 +46,8 @@ class ImageLoader {
         this.gallery = document.getElementById('gallery');
         this.imageCountInput = document.getElementById('imageCount');
         this.sourceSelector = document.getElementById('sourceSelector');
-        this.previewDots = document.getElementById('previewDots');
+        this.decrementBtn = document.getElementById('decrementBtn');
+        this.incrementBtn = document.getElementById('incrementBtn');
         this.preview = document.getElementById('imagePreview');
         this.previewImage = document.getElementById('previewImage');
         this.previewLink = document.getElementById('previewLink');
@@ -54,21 +55,16 @@ class ImageLoader {
 
         this.loadBtn.addEventListener('click', () => this.loadImages());
         this.resetBtn.addEventListener('click', () => this.reset());
-        document.getElementById('decrementBtn').addEventListener('click', () => this.adjustCount(-1));
-        document.getElementById('incrementBtn').addEventListener('click', () => this.adjustCount(1));
-        this.imageCountInput.addEventListener('input', () => this.updatePreviewDots());
+        this.decrementBtn.addEventListener('click', () => this.adjustCount(-1));
+        this.incrementBtn.addEventListener('click', () => this.adjustCount(1));
+        this.imageCountInput.addEventListener('input', () => this.updateCounterButtons());
         this.imageCountInput.addEventListener('change', () => this.setCount(this.imageCount));
         this.sourceSelector.addEventListener('click', event => this.selectSource(event));
         this.preview.addEventListener('close', () => {
             if (!this.preview.open) this.previewImage.removeAttribute('src');
         });
 
-        for (let index = 0; index < 20; index++) {
-            const dot = document.createElement('div');
-            dot.className = 'preview-dot';
-            this.previewDots.append(dot);
-        }
-        this.updatePreviewDots();
+        this.updateCounterButtons();
     }
 
     selectSource(event) {
@@ -92,14 +88,12 @@ class ImageLoader {
 
     setCount(value) {
         this.imageCountInput.value = Math.min(20, Math.max(1, value));
-        this.updatePreviewDots();
+        this.updateCounterButtons();
     }
 
-    updatePreviewDots() {
-        const count = this.imageCount;
-        Array.from(this.previewDots.children).forEach((dot, index) => {
-            dot.classList.toggle('active', index < count);
-        });
+    updateCounterButtons() {
+        this.decrementBtn.disabled = this.imageCount === 1;
+        this.incrementBtn.disabled = this.imageCount === 20;
     }
 
     updateProgress(done, total) {
@@ -118,7 +112,8 @@ class ImageLoader {
         this.statusEl.textContent = batch.sourceName + ' · 已完成 ' + done + '/' + total
             + ' · 成功 ' + success + ' · 失败 ' + errors;
         this.loadBtn.disabled = done < total;
-        this.resetLabel.textContent = done < total ? '取消加载' : '重置页面';
+        this.resetBtn.disabled = false;
+        this.resetLabel.textContent = done < total ? '取消加载' : '清空画廊';
     }
 
     reset() {
@@ -127,9 +122,10 @@ class ImageLoader {
         this.batch = null;
         this.gallery.replaceChildren();
         this.loadBtn.disabled = false;
-        this.resetLabel.textContent = '重置页面';
+        this.resetBtn.disabled = true;
+        this.resetLabel.textContent = '清空画廊';
         this.updateProgress(0, 0);
-        this.statusEl.textContent = cancelled ? '已取消加载' : '点击开始加载图片';
+        this.statusEl.textContent = cancelled ? '已取消加载' : '等待加载';
     }
 
     async waitForSource(source, signal) {
@@ -290,8 +286,11 @@ class ImageLoader {
         card.element.className = 'image-card';
         const preview = this.createCardButton('查看大图', () => this.showImagePreview(image));
         preview.className = 'image-trigger';
-        preview.setAttribute('aria-label', '查看' + image.alt + '大图');
-        preview.replaceChildren(image);
+        preview.setAttribute('aria-label', '查看大图：' + image.alt);
+        const label = document.createElement('span');
+        label.className = 'image-preview-label';
+        label.textContent = '查看大图';
+        preview.replaceChildren(image, label);
 
         let copyFeedbackTimer;
         const copy = this.createCardButton('复制链接', async () => {

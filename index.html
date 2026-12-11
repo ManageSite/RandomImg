@@ -13,97 +13,78 @@
 
 </head>
 <body>
-    <div class="container">
+    <main class="container">
         <header class="glass">
             <h1>二次元图片加载器</h1>
-            <p class="subtitle">探索二次元的无限可能</p>
         </header>
-        
-        <div class="notice">
-            <strong>～(∠・ω< )⌒★</strong>  右键图片可以选择复制地址哦~
-        </div>
-        
+
         <div class="controls">
             <div class="control-group glass">
-                <h3 class="group-title"><i class="fas fa-cogs"></i> 控制面板</h3>
-                <button id="loadBtn">
-                    <i class="fas fa-download"></i> 开始加载
-                </button>
-                <button id="resetBtn">
-                    <i class="fas fa-redo"></i> 重置页面
-                </button>
-            </div>
-            
-            <div class="control-group glass">
-                <h3 class="group-title"><i class="fas fa-images"></i> 图片数量</h3>
-                <div class="image-counter">
-                    <span class="counter-label">加载数量：</span>
-                    <div class="counter-controls">
-                        <button class="counter-btn" id="decrementBtn">
-                            <i class="fas fa-minus"></i>
-                        </button>
-                        <input type="number" class="counter-input" id="imageCount" value="1" min="1" max="20">
-                        <!-- <span class="counter-value-display" id="counterValue">1</span> -->
-                        <button class="counter-btn" id="incrementBtn">
-                            <i class="fas fa-plus"></i>
-                        </button>
-                    </div>
-            </div>
-                <div class="source-preview" id="previewDots"></div>
+                <h2 class="group-title" id="sourceTitle">图片源选择</h2>
+                <div class="source-selector" id="sourceSelector" role="group" aria-labelledby="sourceTitle">
+                    <button type="button" class="source-item" data-source="liciyuan" aria-pressed="false">
+                        <span class="source-icon" aria-hidden="true"><i class="fas fa-palette"></i></span>
+                        <span class="source-name">栗次元</span>
+                        <span class="source-indicator" aria-hidden="true"></span>
+                    </button>
+                    <button type="button" class="source-item active" data-source="sakura" aria-pressed="true">
+                        <span class="source-icon" aria-hidden="true"><i class="fas fa-dragon"></i></span>
+                        <span class="source-name">樱花二次元</span>
+                        <span class="source-indicator" aria-hidden="true"></span>
+                    </button>
+                    <button type="button" class="source-item" data-source="jitsu" aria-pressed="false">
+                        <span class="source-icon" aria-hidden="true"><i class="fas fa-paw"></i></span>
+                        <span class="source-name">Jitsu</span>
+                        <span class="source-indicator" aria-hidden="true"></span>
+                    </button>
+                </div>
             </div>
 
             <div class="control-group glass">
-                <h3 class="group-title"><i class="fas fa-database"></i> 图片源选择</h3>
-                <div class="source-selector" id="sourceSelector">
-                    <div class="source-item" data-source="liciyuan">
-                        <div class="source-icon">
-                            <i class="fas fa-palette"></i>
-                        </div>
-                        <div class="source-name">栗次元</div>
-                        <div class="source-indicator"></div>
+                <h2 class="group-title">图片数量</h2>
+                <div class="image-counter">
+                    <label class="counter-label" for="imageCount">加载数量</label>
+                    <div class="counter-controls">
+                        <button type="button" class="counter-btn" id="decrementBtn" aria-label="减少数量">
+                            <i class="fas fa-minus" aria-hidden="true"></i>
+                        </button>
+                        <input type="number" inputmode="numeric" class="counter-input" id="imageCount" value="1" min="1" max="20">
+                        <button type="button" class="counter-btn" id="incrementBtn" aria-label="增加数量">
+                            <i class="fas fa-plus" aria-hidden="true"></i>
+                        </button>
                     </div>
-                    <div class="source-item active" data-source="sakura">
-                        <div class="source-icon">
-                            <i class="fas fa-dragon"></i>
-                        </div>
-                        <div class="source-name">樱花二次元</div>
-                        <div class="source-indicator"></div>
-                    </div>
-                    <div class="source-item" data-source="jitsu">
-                        <div class="source-icon">
-                            <i class="fas fa-paw"></i>
-                        </div>
-                        <div class="source-name">Jitsu</div>
-                        <div class="source-indicator"></div>
-                    </div>
-                    <!-- <div class="source-item" data-source="dongfang">
-                        <div class="source-icon">
-                            <i class="fas fa-mountain"></i>
-                        </div>
-                        <div class="source-name">过期东方（过期了</div>
-                    </div> -->
-                    <!-- <div class="source-item" data-source="lolicon">
-                        <div class="source-icon">
-                            <i class="fas fa-palette"></i>
-                        </div>
-                        <div class="source-name">Lolicon</div>
-                    </div> -->
                 </div>
+                <div class="source-preview" id="previewDots" aria-hidden="true"></div>
+            </div>
+
+            <div class="control-group glass">
+                <h2 class="group-title">批量加载</h2>
+                <button type="button" id="loadBtn">
+                    <i class="fas fa-download" aria-hidden="true"></i> 开始加载
+                </button>
+                <button type="button" id="resetBtn"><span id="resetLabel">重置页面</span></button>
             </div>
         </div>
-        
-        <div class="progress-container">
+
+        <div class="progress-container" id="progress" role="progressbar" aria-label="批次加载进度"
+             aria-valuemin="0" aria-valuemax="1" aria-valuenow="0">
             <div class="progress-bar" id="progressBar"></div>
         </div>
-        
-        <div class="status" id="status">点击上方按钮开始加载图片...</div>
-        
+
+        <div class="status" id="status" role="status">点击开始加载图片</div>
         <div class="gallery" id="gallery"></div>
-        
-        <footer>
-            <p>注意：图片可能加载失败┓(;´_｀)┏</p>
-        </footer>
-    </div>
+    </main>
+
+    <dialog class="image-preview" id="imagePreview" aria-label="图片预览">
+        <form method="dialog" class="preview-controls">
+            <button type="submit" class="card-button" autofocus>关闭预览</button>
+        </form>
+        <img id="previewImage" alt="">
+        <div class="preview-link" id="previewLink" hidden>
+            <label for="imageLink">长按或选择后复制图片链接</label>
+            <input id="imageLink" type="url" readonly>
+        </div>
+    </dialog>
 
     <script src="assets/js/app.js"></script>
 </body>

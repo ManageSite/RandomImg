@@ -1,266 +1,373 @@
+const REQUEST_TIMEOUT_MS = 10000;
+const IMAGE_TIMEOUT_MS = 15000;
+const MAX_CONCURRENT_IMAGES = 2;
+const DEFAULT_RATE_LIMIT_DELAY_MS = 2000;
+const MAX_RATE_LIMIT_WAIT_MS = 10000;
+
+async function parseJsonImage(response) {
+    const data = await response.json();
+    return data?.url || data?.imgurl || data?.jpegurl || data?.urls?.original || data?.pics?.[0];
+}
+
 class ImageLoader {
     constructor() {
-        this.images = [];
-        this.loaded = 0;
-        this.success = 0;
-        this.errors = 0;
-        this.currentImageCount = 1;
+        this.batch = null;
         this.currentSource = 'sakura';
         this.imageSources = {
             sakura: {
-                intro: '最后更新于2023年六月(T_T)',
-                url: 'https://www.dmoe.cc/random.php?return=json'
+                url: 'https://www.dmoe.cc/random.php?return=json',
+                parse: parseJsonImage,
             },
             jitsu: {
-                intro: '别用这个(▼ヘ▼#)',
                 url: 'https://moe.jitsu.top/img/?type=json&sort=pixiv',
+                direct: true,
+                parse: parseJsonImage,
             },
             liciyuan: {
-                intro: '好图，无需多言(=￣ω￣=)',
                 url: 'https://t.alcy.cc/ycy?json',
+                parse: async response => {
+                    const body = (await response.text()).trim();
+                    if (body.startsWith('{')) {
+                        const data = JSON.parse(body);
+                        return data.url || data.imgurl;
+                    }
+                    return body;
+                },
             },
-            dongfang: {
-                intro: '过期了',
-                url:'https://img.paulzzh.com/touhou/random?type=json',
-            },
-            lolicon: {
-                intro: '无法访问',
-                url: 'https://api.lolicon.app/setu/v2'
-            }
         };
-        
-        // 获取DOM元素
+        this.retryAfter = new Map();
+
         this.loadBtn = document.getElementById('loadBtn');
         this.resetBtn = document.getElementById('resetBtn');
+        this.resetLabel = document.getElementById('resetLabel');
         this.statusEl = document.getElementById('status');
+        this.progress = document.getElementById('progress');
         this.progressBar = document.getElementById('progressBar');
         this.gallery = document.getElementById('gallery');
-        
         this.imageCountInput = document.getElementById('imageCount');
-        this.decrementBtn = document.getElementById('decrementBtn');
-        this.incrementBtn = document.getElementById('incrementBtn');
-        
         this.sourceSelector = document.getElementById('sourceSelector');
         this.previewDots = document.getElementById('previewDots');
+        this.preview = document.getElementById('imagePreview');
+        this.previewImage = document.getElementById('previewImage');
+        this.previewLink = document.getElementById('previewLink');
+        this.imageLink = document.getElementById('imageLink');
 
-        // 绑定事件
-        this.loadBtn.addEventListener('click', () => this.loadImages(this.currentImageCount));
+        this.loadBtn.addEventListener('click', () => this.loadImages());
         this.resetBtn.addEventListener('click', () => this.reset());
-        
-        this.decrementBtn.addEventListener('click', () => this.adjustCount(-1));
-        this.incrementBtn.addEventListener('click', () => this.adjustCount(1));
-        this.imageCountInput.addEventListener('change', () => {
-            this.setCount(parseInt(this.imageCountInput.value));
+        document.getElementById('decrementBtn').addEventListener('click', () => this.adjustCount(-1));
+        document.getElementById('incrementBtn').addEventListener('click', () => this.adjustCount(1));
+        this.imageCountInput.addEventListener('input', () => this.updatePreviewDots());
+        this.imageCountInput.addEventListener('change', () => this.setCount(this.imageCount));
+        this.sourceSelector.addEventListener('click', event => this.selectSource(event));
+        this.preview.addEventListener('close', () => {
+            if (!this.preview.open) this.previewImage.removeAttribute('src');
         });
-        this.sourceSelector.addEventListener('click', (e) => this.selectSourse(e));
 
-        // 初始化显示
-        this.updateCounterDisplay();
-        this.initpreviewDots();
-    }
-    //选择图源
-    selectSourse(e){
-        const sourceItem = e.target.closest('.source-item');
-        if (sourceItem) {
-            // 移除所有active类
-            document.querySelectorAll('.source-item').forEach(item => {
-                item.classList.remove('active');
-            });
-            
-            // 添加active类到当前选中项
-            sourceItem.classList.add('active');
-            // 更新当前图片源
-            this.currentSource = sourceItem.dataset.source;
-            this.updateStatus(this.imageSources[this.currentSource].intro);
-        }
-    }
-
-     // 初始化预览点
-    initpreviewDots() {
-        this.previewDots.innerHTML = '';
-        for (let i = 0; i < 20; i++) {
+        for (let index = 0; index < 20; index++) {
             const dot = document.createElement('div');
             dot.className = 'preview-dot';
-            if (i < this.currentImageCount) {
-                dot.classList.add('active');
-            }
-            this.previewDots.appendChild(dot);
+            this.previewDots.append(dot);
         }
-    }
-    
-    // 更新预览点
-    updatePreviewDots() {
-        const dots = this.previewDots.querySelectorAll('.preview-dot');
-        dots.forEach((dot, index) => {
-            if (index < this.currentImageCount) {
-                dot.classList.add('active');
-            } else {
-                dot.classList.remove('active');
-            }
-        });
-    }
-    
-    // 更新状态信息
-    updateStatus(message) {
-        this.statusEl.textContent = message;
-    }
-    
-    // 更新进度条
-    updateProgress(percent) {
-        this.progressBar.style.width = `${percent}%`;
-    }
-    
-    // 重置页面
-    reset() {
-        this.images = [];
-        this.loaded = 0;
-        this.success = 0;
-        this.errors = 0;
-        this.gallery.innerHTML = '';
-        this.updateStatus('已重置页面，点击按钮重新加载图片');
-        this.updateProgress(0);
-        this.loadBtn.disabled = false;
-    }
-
-     // 统一调整数量的方法
-    adjustCount(delta) {
-        const newCount = this.currentImageCount + delta;
-        this.setCount(newCount);
-    }
-    
-    // 设置数量（带边界检查）
-    setCount(value) {
-        if (isNaN(value)) value = 1;
-        this.currentImageCount = Math.min(20, Math.max(1, value));
-        this.updateCounterDisplay();
-    }
-    
-    // 更新计数器UI
-    updateCounterDisplay() {
-        // this.counterValueDisplay.textContent = this.currentImageCount;
-        this.imageCountInput.value = this.currentImageCount;
         this.updatePreviewDots();
     }
-    
-    
-    // 获取单张图片URL（使用支持CORS的API）
-    async fetchImageUrl() {
-        try {
-            // const timestamp = new Date().getTime();
-            
-            // 通过代理请求
-            const workerUrl = "https://cors.mythlogos.top"; // 代理服务器地址
-            const targetUrl = this.imageSources[this.currentSource].url;
 
-            const finalUrl = this.currentSource=='jitsu'?targetUrl:`${workerUrl}/?url=${encodeURIComponent(targetUrl)}`;
-            const response = await fetch(finalUrl);
-            console.log("response = ",response);
-            
-            if (!response.ok) throw new Error(`API响应错误: ${response.status}`);
-            
-            if(this.currentSource==='liciyuan'){
-                const data = await response.text();
-                console.log("response.text = ",data);
-                return data;
-            }
-            
-            const data = await response.json();
-            console.log('data = ',data);
-            if (data && (data.imgurl || data.jpegurl || data.url || data.urls || data.pics)) {
-                return  data.url?data.url:
-                        data.imgurl?data.imgurl:
-                        data.jpegurl?data.jpegurl:
-                        data.urls?data.urls.original:
-                        data.pics?data.pics[0]:0;
-            }
-            
-            throw new Error('API返回数据无效');
-        } catch (error) {
-            console.error('获取图片URL失败:', error);
-            throw error;
+    selectSource(event) {
+        const selected = event.target.closest('[data-source]');
+        if (!selected || !Object.hasOwn(this.imageSources, selected.dataset.source)) return;
+
+        this.currentSource = selected.dataset.source;
+        for (const item of this.sourceSelector.querySelectorAll('[data-source]')) {
+            item.classList.toggle('active', item === selected);
+            item.setAttribute('aria-pressed', String(item === selected));
         }
     }
-    
-    createPlaceholderCard(index) {
-        const card = document.createElement('div');
-        card.className = 'image-card loading';
-        card.innerHTML = `
-            <div class="image-container"></div>
-        `;
-        return card;
+
+    get imageCount() {
+        return Math.min(20, Math.max(1, Math.trunc(this.imageCountInput.valueAsNumber) || 1));
     }
 
-    fillCardWithImage(card, url, index) {
-        card.className = 'image-card';
-        card.innerHTML = `
-            <div class="image-container">
-                <img src="${url}" alt="二次元图片 #${index + 1}" loading="lazy">
-            </div>
-        `;
+    adjustCount(delta) {
+        this.setCount(this.imageCount + delta);
     }
 
-    markCardAsError(card, index, message) {
-        card.className = 'image-card error';
-        card.innerHTML = `
-            <div class="image-container">
-                <div class="error-icon"><i class="fas fa-exclamation-circle"></i></div>
-                <div class="error-text">加载失败</div>
-            </div>
-        `;
+    setCount(value) {
+        this.imageCountInput.value = Math.min(20, Math.max(1, value));
+        this.updatePreviewDots();
     }
 
-    async loadCard(url, index) {
-        const card = this.createPlaceholderCard(index);
-        this.gallery.appendChild(card);
+    updatePreviewDots() {
+        const count = this.imageCount;
+        Array.from(this.previewDots.children).forEach((dot, index) => {
+            dot.classList.toggle('active', index < count);
+        });
+    }
 
-        try {
-            this.fillCardWithImage(card, url, index);
-        } catch (error) {
-            this.markCardAsError(card, index, error.message);
-            throw error;
+    updateProgress(done, total) {
+        this.progressBar.style.width = total ? (done / total) * 100 + '%' : '0%';
+        this.progress.setAttribute('aria-valuemax', total || 1);
+        this.progress.setAttribute('aria-valuenow', done);
+    }
+
+    updateBatchStatus(batch) {
+        const success = batch.cards.filter(card => card.state === 'success').length;
+        const errors = batch.cards.filter(card => card.state === 'error').length;
+        const total = batch.cards.length;
+        const done = success + errors;
+
+        this.updateProgress(done, total);
+        this.statusEl.textContent = batch.sourceName + ' · 已完成 ' + done + '/' + total
+            + ' · 成功 ' + success + ' · 失败 ' + errors;
+        this.loadBtn.disabled = done < total;
+        this.resetLabel.textContent = done < total ? '取消加载' : '重置页面';
+    }
+
+    reset() {
+        const cancelled = this.loadBtn.disabled;
+        this.batch?.controller.abort();
+        this.batch = null;
+        this.gallery.replaceChildren();
+        this.loadBtn.disabled = false;
+        this.resetLabel.textContent = '重置页面';
+        this.updateProgress(0, 0);
+        this.statusEl.textContent = cancelled ? '已取消加载' : '点击开始加载图片';
+    }
+
+    async waitForSource(source, signal) {
+        signal.throwIfAborted();
+        let delay = (this.retryAfter.get(source) ?? 0) - Date.now();
+        while (delay > 0) {
+            if (delay > MAX_RATE_LIMIT_WAIT_MS) throw new Error('图源限流，请稍后重试');
+
+            await new Promise((resolve, reject) => {
+                const timer = setTimeout(() => {
+                    signal.removeEventListener('abort', onAbort);
+                    resolve();
+                }, delay);
+                const onAbort = () => {
+                    clearTimeout(timer);
+                    reject(signal.reason);
+                };
+                signal.addEventListener('abort', onAbort, { once: true });
+            });
+            signal.throwIfAborted();
+            delay = (this.retryAfter.get(source) ?? 0) - Date.now();
         }
     }
-    
-    async loadImages(img_num) {
-        this.loadBtn.disabled = true;
-        this.resetBtn.disabled = true;
-        this.images = [];
-        this.loaded = 0;
-        this.success = 0;
-        this.errors = 0;
-        this.updateProgress(0);
-        this.updateStatus('开始加载...');
-        this.gallery.innerHTML = '';
 
-        for (let i = 0; i < img_num; i++) {
-            this.loaded++;
-            this.updateStatus(`正在加载图片 ${this.loaded}/${img_num}...`);
-            this.updateProgress((this.loaded / img_num) * 100);
+    async fetchImageUrl(source, signal) {
+        for (let attempt = 0; attempt < 2; attempt++) {
+            await this.waitForSource(source, signal);
+            const url = await this.requestImageUrl(source, signal);
+            if (url) return url;
+        }
+        throw new Error('图源限流，请稍后重试');
+    }
 
-            const card = this.createPlaceholderCard(i);
-            this.gallery.appendChild(card);
+    async requestImageUrl(source, signal) {
+        const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]);
+        const endpoint = source.direct ? source.url
+            : 'https://cors.mythlogos.top/?url=' + encodeURIComponent(source.url);
+        let response;
+        try {
+            response = await fetch(endpoint, { signal: requestSignal, cache: 'no-store' });
+        } catch {
+            throw new Error(requestSignal.reason?.name === 'TimeoutError'
+                ? '图源请求超时' : '图源请求失败');
+        }
 
+        if (!response.ok) {
+            let status = response.status;
+            if (!source.direct && status === 502) {
+                const data = await response.json().catch(() => null);
+                status = data?.status || status;
+            }
+            if (requestSignal.reason?.name === 'TimeoutError') throw new Error('图源请求超时');
+
+            if (status === 429) {
+                const retryAfter = response.headers.get('Retry-After');
+                const now = Date.now();
+                const deadline = retryAfter && /^\d+$/.test(retryAfter)
+                    ? now + Number(retryAfter) * 1000
+                    : Date.parse(retryAfter);
+                this.retryAfter.set(source, Math.max(
+                    this.retryAfter.get(source) ?? 0,
+                    deadline > now ? deadline : now + DEFAULT_RATE_LIMIT_DELAY_MS
+                ));
+                return null;
+            }
+            throw new Error('图源请求失败（HTTP ' + status + '）');
+        }
+
+        try {
+            const address = await source.parse(response);
+            if (typeof address !== 'string') throw new Error();
+            const url = new URL(address.trim());
+            if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) {
+                throw new Error();
+            }
+            return url.href;
+        } catch {
+            throw new Error(requestSignal.reason?.name === 'TimeoutError'
+                ? '图源请求超时' : '图源返回格式异常或图片地址无效');
+        }
+    }
+
+    createCard(index) {
+        const element = document.createElement('article');
+        element.className = 'image-card loading';
+
+        const container = document.createElement('div');
+        container.className = 'image-container';
+        const actions = document.createElement('div');
+        actions.className = 'card-actions';
+        element.append(container, actions);
+        return { element, container, actions, index, state: 'pending' };
+    }
+
+    waitForImage(url, index, signal) {
+        return new Promise((resolve, reject) => {
+            signal.throwIfAborted();
+            const image = new Image();
+            image.alt = '随机图片 #' + (index + 1);
+            image.decoding = 'async';
+            const imageSignal = AbortSignal.any([signal, AbortSignal.timeout(IMAGE_TIMEOUT_MS)]);
+
+            const finish = error => {
+                image.onload = null;
+                image.onerror = null;
+                imageSignal.removeEventListener('abort', onAbort);
+                if (error) {
+                    image.removeAttribute('src');
+                    reject(error);
+                } else {
+                    resolve(image);
+                }
+            };
+            const onAbort = () => finish(new Error('图片加载超时'));
+
+            image.onload = () => finish();
+            image.onerror = () => finish(new Error('图片无法显示'));
+            imageSignal.addEventListener('abort', onAbort, { once: true });
+            image.src = url;
+        });
+    }
+
+    showCardError(batch, card, message) {
+        card.state = 'error';
+        card.element.className = 'image-card error';
+        const error = document.createElement('p');
+        error.className = 'error-text';
+        error.textContent = message;
+
+        const retry = this.createCardButton('重试此图', () => this.enqueueCard(batch, card));
+        card.container.replaceChildren(error);
+        card.actions.replaceChildren(retry);
+    }
+
+    createCardButton(label, action) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'card-button';
+        button.textContent = label;
+        button.addEventListener('click', action);
+        return button;
+    }
+
+    showImagePreview(image, showLink = false) {
+        this.previewImage.src = image.currentSrc;
+        this.previewImage.alt = image.alt;
+        this.previewLink.hidden = !showLink;
+        this.imageLink.value = showLink ? image.currentSrc : '';
+        this.preview.showModal();
+        if (showLink) {
+            this.imageLink.focus();
+            this.imageLink.select();
+        }
+    }
+
+    showCardImage(card, image) {
+        card.state = 'success';
+        card.element.className = 'image-card';
+        const preview = this.createCardButton('查看大图', () => this.showImagePreview(image));
+        preview.className = 'image-trigger';
+        preview.setAttribute('aria-label', '查看' + image.alt + '大图');
+        preview.replaceChildren(image);
+
+        let copyFeedbackTimer;
+        const copy = this.createCardButton('复制链接', async () => {
             try {
-                const imageUrl = await this.fetchImageUrl();
-                this.fillCardWithImage(card, imageUrl, i);
-                this.images.push(imageUrl);
-                this.success++;
+                await navigator.clipboard.writeText(image.currentSrc);
+                copy.textContent = '已复制';
+                clearTimeout(copyFeedbackTimer);
+                copyFeedbackTimer = setTimeout(() => {
+                    copy.textContent = '复制链接';
+                }, 1800);
+            } catch {
+                if (copy.isConnected && !this.preview.open) this.showImagePreview(image, true);
+            }
+        });
+        card.container.replaceChildren(preview);
+        card.actions.replaceChildren(copy);
+    }
 
-                await new Promise(resolve => setTimeout(resolve, 200));
-            } catch (error) {
-                console.error(`图片 #${i+1} 加载失败: ${error.message}`);
-                this.markCardAsError(card, i, error.message);
-                this.errors++;
+    enqueueCard(batch, card) {
+        card.state = 'pending';
+        card.element.className = 'image-card loading';
+        card.container.replaceChildren();
+        card.actions.replaceChildren();
+        batch.queue.push(card);
+        this.updateBatchStatus(batch);
+        this.drainQueue(batch);
+    }
+
+    drainQueue(batch) {
+        if (this.batch !== batch) return;
+
+        while (batch.active < MAX_CONCURRENT_IMAGES && batch.queue.length) {
+            const card = batch.queue.shift();
+            batch.active++;
+            void this.loadCard(batch, card);
+        }
+    }
+
+    async loadCard(batch, card) {
+        const { signal } = batch.controller;
+        try {
+            const url = await this.fetchImageUrl(batch.source, signal);
+            const image = await this.waitForImage(url, card.index, signal);
+            if (signal.aborted) return;
+
+            this.showCardImage(card, image);
+        } catch (error) {
+            if (!signal.aborted) this.showCardError(batch, card, error.message);
+        } finally {
+            batch.active--;
+            if (this.batch === batch) {
+                this.updateBatchStatus(batch);
+                this.drainQueue(batch);
             }
         }
+    }
 
-        this.updateStatus(`图片加载完成！成功: ${this.success}张, 失败: ${this.errors}张`);
-        this.updateProgress(100);
-        this.resetBtn.disabled = false;
+    loadImages() {
+        if (this.loadBtn.disabled) return;
+
+        this.setCount(this.imageCount);
+        const cards = Array.from({ length: this.imageCount }, (_, index) => this.createCard(index));
+        const batch = {
+            source: this.imageSources[this.currentSource],
+            sourceName: this.sourceSelector.querySelector('.active .source-name').textContent,
+            controller: new AbortController(),
+            cards,
+            queue: [...cards],
+            active: 0,
+        };
+
+        this.batch = batch;
+        this.gallery.replaceChildren(...cards.map(card => card.element));
+        this.updateBatchStatus(batch);
+        this.drainQueue(batch);
     }
 }
 
-// 页面加载完成后初始化
-window.addEventListener('DOMContentLoaded', () => {
-    const loader = new ImageLoader();
-});
+window.addEventListener('DOMContentLoaded', () => new ImageLoader());

@@ -9,6 +9,21 @@ async function parseJsonImage(response) {
     return data?.url || data?.imgurl || data?.jpegurl || data?.urls?.original || data?.pics?.[0];
 }
 
+function liciSource(category, direct = false) {
+    return {
+        url: 'https://t.alcy.cc/' + category + '?json',
+        direct,
+        parse: async response => {
+            const body = (await response.text()).trim();
+            if (body.startsWith('{')) {
+                const data = JSON.parse(body);
+                return data.url || data.imgurl;
+            }
+            return body;
+        },
+    };
+}
+
 class ImageLoader {
     constructor() {
         this.batch = null;
@@ -23,17 +38,12 @@ class ImageLoader {
                 direct: true,
                 parse: parseJsonImage,
             },
-            liciyuan: {
-                url: 'https://t.alcy.cc/ycy?json',
-                parse: async response => {
-                    const body = (await response.text()).trim();
-                    if (body.startsWith('{')) {
-                        const data = JSON.parse(body);
-                        return data.url || data.imgurl;
-                    }
-                    return body;
-                },
-            },
+            liciyuan: liciSource('ycy'),
+            liciCute: liciSource('moez', true),
+            liciDesktop: liciSource('pc', true),
+            liciMobile: liciSource('mp', true),
+            liciAvatar: liciSource('tx', true),
+            liciFox: liciSource('xhl', true),
         };
         this.retryAfter = new Map();
 

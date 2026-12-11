@@ -80,7 +80,7 @@ feature ─────┘  (复杂功能可临时开子分支，完成后合并
 
 ### API 与数据源
 - 图片源配置集中管理于 `ImageLoader.imageSources`
-- 所有外部请求通过 CORS 代理 `https://cors.mythlogos.top`
+- 支持浏览器跨域请求的图源可用 `direct: true` 直连，其余图源通过 CORS 代理 `https://cors.mythlogos.top`
 - 添加/修改图源时需同步更新 `index.html` 中的选择器 UI
 
 ### 安全注意

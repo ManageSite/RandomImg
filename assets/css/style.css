@@ -106,12 +106,18 @@ h1 {
 
 .group-title { font-size: 0.95rem; font-weight: 800; }
 
-.source-selector { display: grid; gap: 8px; }
+.source-selector {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
 
 .source-item {
+    position: relative;
     display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 10px;
+    gap: 3px;
     width: 100%;
     padding: 7px 10px;
     border: 1px solid transparent;
@@ -119,7 +125,7 @@ h1 {
     background: #fbf6fb;
     font-size: 0.875rem;
     font-weight: 700;
-    text-align: start;
+    text-align: center;
 }
 
 .source-item:hover { border-color: #dcb9d4; }
@@ -142,10 +148,12 @@ h1 {
 }
 
 .source-indicator {
+    position: absolute;
+    top: 8px;
+    right: 8px;
     width: 9px;
     height: 9px;
     flex: 0 0 auto;
-    margin-inline-start: auto;
     border: 1px solid #bc9eb8;
     border-radius: 50%;
 }
@@ -470,7 +478,6 @@ h1 {
 }
 
 @media (max-width: 480px) {
-    .source-item { flex-direction: column; gap: 3px; }
     .source-icon { width: 25px; height: 25px; }
     .source-name { font-size: 0.78rem; }
     .gallery { grid-template-columns: minmax(0, 1fr); }
